@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MMS — Headcount, Attrition &amp; House List</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body class="bg-slate-950 text-slate-200 min-h-screen">
+
+<!-- Login Screen -->
+<div id="login-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950">
+  <div class="w-full max-w-sm rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-2xl">
+    <div class="mb-6 text-center">
+      <div class="text-2xl font-bold tracking-tight text-white">MMS</div>
+      <div class="text-sm text-slate-400">Headcount, Attrition &amp; House List</div>
+    </div>
+    <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-400">Admin Password</label>
+    <input id="login-password" type="password" autocomplete="current-password"
+      class="mb-4 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm outline-none focus:border-indigo-500" />
+    <button id="login-btn" class="w-full rounded-lg bg-indigo-600 py-2 text-sm font-semibold text-white hover:bg-indigo-500">
+      Sign In
+    </button>
+    <div id="login-error" class="mt-3 hidden text-center text-sm text-red-400"></div>
+  </div>
+</div>
+
+<!-- App Shell -->
+<div id="app" class="hidden">
+  <aside class="fixed inset-y-0 left-0 z-40 flex w-60 flex-col border-r border-slate-800 bg-slate-900">
+    <div class="border-b border-slate-800 px-5 py-4">
+      <div class="text-lg font-bold text-white">MMS</div>
+      <div class="text-xs text-slate-400">HR Operations Console</div>
+    </div>
+    <nav class="flex-1 space-y-1 p-3">
+      <button data-view="attrition" class="nav-btn w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-800">Attrition Tracker (2027)</button>
+      <button data-view="roster" class="nav-btn w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-800">Active Roster</button>
+      <button data-view="expiring" class="nav-btn w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-800">Expiring Contracts</button>
+      <button data-view="exits" class="nav-btn w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-800">Exits / Terminations</button>
+      <button data-view="houselist" class="nav-btn w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-800">House List</button>
+      <button data-view="settings" class="nav-btn w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-800">Admin Settings</button>
+    </nav>
+    <div class="border-t border-slate-800 p-3">
+      <button id="logout-btn" class="w-full rounded-lg px-3 py-2 text-left text-sm text-slate-400 hover:bg-slate-800 hover:text-white">Sign Out</button>
+    </div>
+  </aside>
+
+  <main class="ml-60 p-6">
+    <!-- Attrition Tracker View -->
+    <section id="view-attrition" class="view hidden">
+      <h1 class="mb-4 text-xl font-bold text-white">MMS Headcount &amp; Attrition Tracker — 2027</h1>
+      <div id="kpi-grid" class="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4 xl:grid-cols-7"></div>
+      <div class="mb-6 grid gap-6 lg:grid-cols-2">
+        <div class="rounded-xl border border-slate-800 bg-slate-900 p-4">
+          <h3 class="mb-3 text-sm font-semibold text-white">New Starts vs Exits</h3>
+          <canvas id="chart-movement" height="220"></canvas>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-slate-900 p-4">
+          <h3 class="mb-3 text-sm font-semibold text-white">Exit Category Breakdown</h3>
+          <canvas id="chart-exits" height="220"></canvas>
+        </div>
+      </div>
+      <div class="rounded-xl border border-slate-800 bg-slate-900 p-4">
+        <div class="mb-3 flex items-center justify-between">
+          <h3 class="text-sm font-semibold text-white">Monthly Movement</h3>
+          <button id="save-attrition" class="rounded-lg bg-indigo-600 px-4 py-1.5 text-sm font-semibold hover:bg-indigo-500">Save Changes</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table id="attrition-table" class="data-table"></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Active Roster View -->
+    <section id="view-roster" class="view hidden">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h1 class="text-xl font-bold text-white">Active Roster</h1>
+        <button id="add-employee" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold hover:bg-indigo-500">+ Add Employee</button>
+      </div>
+      <div class="mb-4 flex flex-wrap gap-3">
+        <input id="roster-search" placeholder="Search name, ID, email…" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm outline-none focus:border-indigo-500" />
+        <select id="roster-filter-client" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm"><option value="">All Clients</option></select>
+        <select id="roster-filter-pay" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm"><option value="">All Pay Types</option><option>Monthly</option><option>Hourly</option></select>
+        <select id="roster-filter-status" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm"><option value="">All Statuses</option><option>Active</option><option>Exited</option></select>
+        <select id="roster-filter-am" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm"><option value="">All Account Managers</option></select>
+      </div>
+      <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900">
+        <table id="roster-table" class="data-table"></table>
+      </div>
+    </section>
+
+    <!-- Expiring Contracts View -->
+    <section id="view-expiring" class="view hidden">
+      <h1 class="mb-4 text-xl font-bold text-white">Expiring Contracts Watchlist</h1>
+      <div id="expiry-pills" class="mb-4 flex flex-wrap gap-2"></div>
+      <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900">
+        <table id="expiring-table" class="data-table"></table>
+      </div>
+    </section>
+
+    <!-- Exits View -->
+    <section id="view-exits" class="view hidden">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h1 class="text-xl font-bold text-white">Exits / Terminations Log</h1>
+        <button id="add-exit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold hover:bg-indigo-500">+ Log Standalone Exit</button>
+      </div>
+      <div class="mb-4 flex flex-wrap gap-3">
+        <input id="exits-search" placeholder="Search…" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm outline-none focus:border-indigo-500" />
+        <select id="exits-filter-client" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm"><option value="">All Clients</option></select>
+        <select id="exits-filter-category" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm"><option value="">All Categories</option></select>
+        <select id="exits-filter-recruiter" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm"><option value="">All Recruiters</option></select>
+        <select id="exits-filter-regretted" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm"><option value="">All Regretted</option><option>Yes</option><option>No</option><option>N/A</option></select>
+        <select id="exits-filter-90" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm"><option value="">All</option><option>Yes</option><option>No</option><option>N/A</option></select>
+      </div>
+      <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900">
+        <table id="exits-table" class="data-table"></table>
+      </div>
+    </section>
+
+    <!-- House List View -->
+    <section id="view-houselist" class="view hidden">
+      <h1 class="mb-4 text-xl font-bold text-white">House List</h1>
+      <h2 class="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-400">Table A — Active Headcount &amp; Expiring Contracts by Client</h2>
+      <div class="mb-8 overflow-x-auto rounded-xl border border-slate-800 bg-slate-900">
+        <table id="houselist-a" class="data-table"></table>
+      </div>
+      <h2 class="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-400">Table B — Client Attrition Breakdown</h2>
+      <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900">
+        <table id="houselist-b" class="data-table"></table>
+      </div>
+    </section>
+
+    <!-- Settings View -->
+    <section id="view-settings" class="view hidden">
+      <h1 class="mb-4 text-xl font-bold text-white">Admin Settings</h1>
+      <div class="grid gap-6 lg:grid-cols-2">
+        <div class="rounded-xl border border-slate-800 bg-slate-900 p-4">
+          <h3 class="mb-3 text-sm font-semibold text-white">Clients</h3>
+          <div class="mb-3 flex gap-2">
+            <input id="new-client" placeholder="New client name" class="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm outline-none focus:border-indigo-500" />
+            <button id="add-client" class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold hover:bg-indigo-500">Add</button>
+          </div>
+          <table id="clients-table" class="data-table"></table>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-slate-900 p-4">
+          <h3 class="mb-3 text-sm font-semibold text-white">Recruiters</h3>
+          <div class="mb-3 flex gap-2">
+            <input id="new-recruiter" placeholder="New recruiter name" class="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm outline-none focus:border-indigo-500" />
+            <button id="add-recruiter" class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold hover:bg-indigo-500">Add</button>
+          </div>
+          <table id="recruiters-table" class="data-table"></table>
+        </div>
+      </div>
+      <div class="mt-6 rounded-xl border border-slate-800 bg-slate-900 p-4">
+        <h3 class="mb-3 text-sm font-semibold text-white">Export CSV</h3>
+        <div class="flex flex-wrap gap-2">
+          <button data-export="roster" class="export-btn rounded-lg border border-slate-700 px-4 py-2 text-sm hover:bg-slate-800">Active Roster</button>
+          <button data-export="exits" class="export-btn rounded-lg border border-slate-700 px-4 py-2 text-sm hover:bg-slate-800">Exits Log</button>
+          <button data-export="attrition" class="export-btn rounded-lg border border-slate-700 px-4 py-2 text-sm hover:bg-slate-800">2027 Attrition</button>
+          <button data-export="houselist" class="export-btn rounded-lg border border-slate-700 px-4 py-2 text-sm hover:bg-slate-800">House List</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Employee Modal -->
+<div id="employee-modal" class="modal hidden">
+  <div class="modal-backdrop"></div>
+  <div class="modal-panel">
+    <div class="mb-4 flex items-center justify-between">
+      <h2 id="employee-modal-title" class="text-lg font-bold text-white">Add Employee</h2>
+      <button class="modal-close text-slate-400 hover:text-white">✕</button>
+    </div>
+    <form id="employee-form" class="grid grid-cols-2 gap-3">
+      <input type="hidden" name="Record_ID" />
+      <input type="hidden" name="Status" value="Active" />
+      <div><label class="fld-label">Full Name *</label><input name="Full_Name" required class="fld" /></div>
+      <div><label class="fld-label">Employee No</label><input name="Employee_No" class="fld" /></div>
+      <div><label class="fld-label">ID / Passport</label><input name="ID_Passport" class="fld" /></div>
+      <div><label class="fld-label">Contact No</label><input name="Contact_No" class="fld" /></div>
+      <div class="col-span-2"><label class="fld-label">Email</label><input name="Email_Address" type="email" class="fld" /></div>
+      <div><label class="fld-label">Client</label><select name="Client" id="emp-client" class="fld"></select></div>
+      <div><label class="fld-label">Position</label><input name="Position" class="fld" /></div>
+      <div><label class="fld-label">Supervisor</label><input name="Supervisor" class="fld" /></div>
+      <div><label class="fld-label">CEO / COO</label><input name="CEO_COO" class="fld" /></div>
+      <div><label class="fld-label">Account Manager</label><input name="Account_Manager" class="fld" list="am-list" class="fld" /><datalist id="am-list"></datalist></div>
+      <div class="col-span-2"><label class="fld-label">Work Address</label><input name="Work_Address" class="fld" /></div>
+      <div><label class="fld-label">Start Date</label><input name="Start_Date" type="date" class="fld" /></div>
+      <div><label class="fld-label">End Date</label><input name="End_Date" type="date" class="fld" /></div>
+      <div>
+        <label class="fld-label">Pay Type</label>
+        <select name="Pay_Type" id="emp-paytype" class="fld"><option>Monthly</option><option>Hourly</option></select>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="fld-label">Hourly Rate (R)</label><input name="Hourly_Rate" id="emp-hourly" type="number" step="0.01" class="fld" /></div>
+        <div><label class="fld-label">Monthly Salary (R)</label><input name="Monthly_Salary" id="emp-monthly" type="number" step="0.01" class="fld" /></div>
+      </div>
+      <div id="emp-salary-hint" class="col-span-2 text-xs text-slate-400"></div>
+      <div class="col-span-2 flex justify-end gap-2 pt-2">
+        <button type="button" class="modal-close rounded-lg border border-slate-700 px-4 py-2 text-sm">Cancel</button>
+        <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold hover:bg-indigo-500">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Exit Modal -->
+<div id="exit-modal" class="modal hidden">
+  <div class="modal-backdrop"></div>
+  <div class="modal-panel modal-wide">
+    <div class="mb-4 flex items-center justify-between">
+      <h2 id="exit-modal-title" class="text-lg font-bold text-white">Log Exit</h2>
+      <button class="modal-close text-slate-400 hover:text-white">✕</button>
+    </div>
+    <form id="exit-form" class="grid grid-cols-2 gap-3">
+      <input type="hidden" name="Source_Record_ID" />
+      <input type="hidden" name="Exit_ID" />
+      <div><label class="fld-label">Full Name *</label><input name="Full_Name" required class="fld" /></div>
+      <div><label class="fld-label">Employee No</label><input name="Employee_No" class="fld" /></div>
+      <div><label class="fld-label">ID / Passport</label><input name="ID_Passport" class="fld" /></div>
+      <div><label class="fld-label">Contact No</label><input name="Contact_No" class="fld" /></div>
+      <div class="col-span-2"><label class="fld-label">Email</label><input name="Email_Address" type="email" class="fld" /></div>
+      <div><label class="fld-label">Client Site</label><select name="Client_Site" id="exit-client" class="fld"></select></div>
+      <div><label class="fld-label">Position</label><input name="Position" class="fld" /></div>
+      <div><label class="fld-label">Supervisor</label><input name="Supervisor" class="fld" /></div>
+      <div><label class="fld-label">Start Date</label><input name="Start_Date" type="date" class="fld" /></div>
+      <div><label class="fld-label">Exit Date *</label><input name="End_Date" type="date" required class="fld" /></div>
+      <div><label class="fld-label">Pay Type</label><select name="Pay_Type" id="exit-paytype" class="fld"><option>Monthly</option><option>Hourly</option></select></div>
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="fld-label">Hourly Rate</label><input name="Hourly_Rate" id="exit-hourly" type="number" step="0.01" class="fld" /></div>
+        <div><label class="fld-label">Monthly Salary</label><input name="Monthly_Salary" id="exit-monthly" type="number" step="0.01" class="fld" /></div>
+      </div>
+      <div>
+        <label class="fld-label">Exit Category *</label>
+        <select name="Exit_Category" id="exit-category" required class="fld"></select>
+      </div>
+      <div><label class="fld-label">Recruiter</label><select name="Recruiter" id="exit-recruiter" class="fld"></select></div>
+      <div>
+        <label class="fld-label">Exit Interview Done</label>
+        <select name="Exit_Interview_Done" class="fld"><option>N/A</option><option>Yes</option><option>No</option></select>
+      </div>
+      <div>
+        <label class="fld-label">Redeployment Offered</label>
+        <select name="Redeployment_Offered" class="fld"><option>N/A</option><option>Yes</option><option>No</option></select>
+      </div>
+      <div>
+        <label class="fld-label">Regretted Loss</label>
+        <select name="Regretted_Loss" class="fld"><option>N/A</option><option>Yes</option><option>No</option></select>
+      </div>
+      <div class="col-span-2"><label class="fld-label">Main Exit Reason</label><input name="Main_Exit_Reason" class="fld" /></div>
+      <div class="col-span-2"><label class="fld-label">Notes</label><textarea name="Notes" rows="2" class="fld"></textarea></div>
+      <div class="col-span-2 flex justify-end gap-2 pt-2">
+        <button type="button" class="modal-close rounded-lg border border-slate-700 px-4 py-2 text-sm">Cancel</button>
+        <button type="submit" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold hover:bg-red-500">Log Exit</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Client drill-down modal -->
+<div id="client-modal" class="modal hidden">
+  <div class="modal-backdrop"></div>
+  <div class="modal-panel modal-wide">
+    <div class="mb-4 flex items-center justify-between">
+      <h2 id="client-modal-title" class="text-lg font-bold text-white">Client Staff</h2>
+      <button class="modal-close text-slate-400 hover:text-white">✕</button>
+    </div>
+    <div class="overflow-x-auto">
+      <table id="client-staff-table" class="data-table"></table>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
