@@ -3,7 +3,7 @@
 // ---------------------------------------------------------------------------
 // Configuration — set your deployed Apps Script Web App URL here.
 // ---------------------------------------------------------------------------
-const API_URL = 'PASTE_APPS_SCRIPT_WEB_APP_URL_HERE';
+const API_URL = 'https://script.google.com/macros/s/AKfycbz6tsRm0LVWae7LjLUY9Kqe_yEqmZmR9KhomPVj-Fehak0U8Lq4JeprPnF2zfh0p7tC_A/exec';
 
 const state = {
   token: sessionStorage.getItem('mms_token') || null,
