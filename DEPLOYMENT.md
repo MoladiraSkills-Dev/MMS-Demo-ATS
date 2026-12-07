@@ -4,7 +4,7 @@
 
 - **Frontend:** `index.html` + `styles.css` + `app.js` → GitHub Pages (static).
 - **Backend:** `Code.gs` → Google Apps Script Web App bound to a Google Sheet.
-- **Database:** Google Sheets workbook with 6 tabs (`Active_Roster`, `Exits_Log`, `Attrition_2027`, `Settings_Clients`, `Settings_Recruiters`, `Audit_Log`).
+- **Database:** Google Sheets workbook with 7 tabs (`Active_Roster`, `Exits_Log`, `Attrition_2027`, `Settings_Clients`, `Settings_Recruiters`, `Admin_Users`, `Audit_Log`).
 
 ---
 
@@ -19,12 +19,13 @@
 2. Delete the default `Code.gs` contents and paste the full contents of `Code.gs` from this repo.
 3. Save (Ctrl+S).
 4. In the editor toolbar, run the function **`setupDatabase()`** once. Grant the requested permissions.
-   - This creates all 6 tabs, header rows, the 12 monthly rows for 2027, seeds default settings, and sets a default admin password of `admin123`.
-5. **Set the admin password (recommended):** in the Apps Script editor, run:
+   - This creates all 7 tabs, header rows, the 12 monthly rows for 2027, seeds default settings, and creates a default admin login: username `admin`, password `admin123`.
+5. **Set admin credentials:** either use the **Admin Users** card in the app's Settings view (recommended), or run in the Apps Script editor:
    ```javascript
-   setupAdminPassword('YourStrongPassword', 'any-salt-string')
+   setupAdminPassword('YourStrongPassword')      // resets 'admin'
+   setupAdminPassword('TheirPassword', 'jane')   // creates/resets user 'jane'
    ```
-   Or set script properties manually (see step 4).
+   Passwords are stored salted + SHA-256 hashed in the `Admin_Users` sheet tab — never plaintext.
 6. **Deploy → New deployment → Web app:**
    - Description: `MMS API`
    - Execute as: **Me**
@@ -37,9 +38,9 @@ In Apps Script: **Project Settings (gear icon) → Script Properties → Add scr
 
 | Property | Value |
 |---|---|
-| `ADMIN_PASSWORD_HASH` | Set automatically by `setupDatabase()` (SHA-256, salted). To change: run `setupAdminPassword('newpassword')` in the editor. |
-| `ADMIN_SALT` | Set automatically alongside the hash. |
 | `ALERT_RECIPIENTS` | Comma-separated admin emails for the daily expiry digest, e.g. `hr@mms.co.za,ops@mms.co.za`. |
+
+> Admin credentials are **not** stored in script properties — they live in the `Admin_Users` sheet tab (salted SHA-256 hashes). No `ADMIN_PASSWORD_HASH`/`ADMIN_SALT` properties are needed.
 
 ## 4. Install the daily expiry trigger
 
@@ -66,7 +67,7 @@ In the Apps Script editor, run **`installDailyTrigger()`** once. This creates a 
 - **Attrition Tracker:** Edit `New Starts` and `Comments` per month, set Opening Headcount inline, then **Save Changes**. All derived metrics are recomputed server-side.
 - **Expiring Contracts:** Filter pills by urgency tier; Extend or Log Exit directly from the table.
 - **House List:** Table A = headcount/payroll/expiry by client; Table B = attrition breakdown. Click a client to drill into active staff.
-- **Settings:** Manage Clients and Recruiters (used as dropdowns), and export any dataset to CSV.
+- **Settings:** Manage Clients, Recruiters, and Admin Users (add / activate / reset password / delete), and export any dataset to CSV.
 - **Security:** Sessions are 8-hour tokens in `CacheService`; every API call validates the token. ID/Passport numbers are masked by default — click **Show IDs** to reveal. All writes are logged to `Audit_Log`.
 
 ## Notes

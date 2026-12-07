@@ -8,6 +8,7 @@ const SHEET_EXITS = 'Exits_Log';
 const SHEET_ATTRITION = 'Attrition_2027';
 const SHEET_CLIENTS = 'Settings_Clients';
 const SHEET_RECRUITERS = 'Settings_Recruiters';
+const SHEET_ADMINS = 'Admin_Users';
 const SHEET_AUDIT = 'Audit_Log';
 
 const ROSTER_HEADERS = [
@@ -27,6 +28,7 @@ const EXITS_HEADERS = [
 const ATTRITION_HEADERS = ['Month_Key', 'Month_Label', 'New_Starts', 'Comments'];
 const CLIENT_HEADERS = ['Client_ID', 'Client_Name', 'Active'];
 const RECRUITER_HEADERS = ['Recruiter_ID', 'Recruiter_Name', 'Active'];
+const ADMIN_HEADERS = ['Admin_ID', 'Username', 'Password_Hash', 'Salt', 'Active', 'Created_At'];
 const AUDIT_HEADERS = ['Timestamp', 'Admin_User', 'Action', 'Target_Tab', 'Record_ID', 'Details'];
 
 const EXIT_CATEGORIES = [
@@ -118,28 +120,51 @@ function getProp(key, def) {
 // Auth / Sessions
 // ---------------------------------------------------------------------------
 
-function setupAdminPassword(password, salt) {
-  // One-time helper: run once in the Apps Script editor to seed credentials.
-  if (!salt) salt = Utilities.getUuid().slice(0, 16);
-  PropertiesService.getScriptProperties().setProperties({
-    ADMIN_SALT: salt,
-    ADMIN_PASSWORD_HASH: hash(salt, password)
-  });
-  return 'Admin credentials saved.';
+function adminSheet() {
+  const sh = ensureHeaders(SHEET_ADMINS, ADMIN_HEADERS);
+  // Auto-seed a default admin if the table has no users yet, so login always works.
+  if (sh.getLastRow() <= 1) {
+    const salt = Utilities.getUuid().slice(0, 16);
+    sh.appendRow([uuid(), 'admin', hash(salt, 'admin123'), salt, true, nowIso()]);
+  }
+  return sh;
+}
+
+function setupAdminPassword(password, username) {
+  // One-time helper: run in the Apps Script editor to set/reset a password.
+  const uname = (username || 'admin').trim().toLowerCase();
+  const sh = adminSheet();
+  const data = sh.getDataRange().getValues();
+  const salt = Utilities.getUuid().slice(0, 16);
+  for (let i = 1; i < data.length; i++) {
+    if (String(data[i][1]).toLowerCase() === uname) {
+      data[i][2] = hash(salt, password);
+      data[i][3] = salt;
+      sh.getRange(i + 1, 1, 1, ADMIN_HEADERS.length).setValues([data[i]]);
+      return 'Password updated for ' + uname;
+    }
+  }
+  sh.appendRow([uuid(), uname, hash(salt, password), salt, true, nowIso()]);
+  return 'Admin user created: ' + uname;
 }
 
 function login(payload) {
   const username = (payload.username || 'admin').trim().toLowerCase();
   const password = payload.password || '';
-  if (username !== 'admin') return json({ ok: false, error: 'Invalid credentials' });
-  const salt = getProp('ADMIN_SALT', '');
-  const expected = getProp('ADMIN_PASSWORD_HASH', '');
-  if (!salt || !expected || hash(salt, password) !== expected) {
-    return json({ ok: false, error: 'Invalid credentials' });
+  const data = adminSheet().getDataRange().getValues();
+  for (let i = 1; i < data.length; i++) {
+    const row = data[i];
+    const active = row[4] === true || row[4] === 'TRUE' || row[4] === 'true';
+    if (String(row[1]).toLowerCase() === username && active) {
+      if (hash(String(row[3]), password) === String(row[2])) {
+        const token = uuid();
+        CacheService.getScriptCache().put('sess:' + token, username, 60 * 60 * 8); // 8 hours
+        return json({ ok: true, token: token, expiresIn: 28800, user: username });
+      }
+      return json({ ok: false, error: 'Invalid credentials' });
+    }
   }
-  const token = uuid();
-  CacheService.getScriptCache().put('sess:' + token, 'admin', 60 * 60 * 8); // 8 hours
-  return json({ ok: true, token: token, expiresIn: 28800 });
+  return json({ ok: false, error: 'Invalid credentials' });
 }
 
 function requireAuth(token) {
@@ -169,6 +194,7 @@ function setupDatabase() {
     ensureHeaders(SHEET_EXITS, EXITS_HEADERS);
     ensureHeaders(SHEET_CLIENTS, CLIENT_HEADERS);
     ensureHeaders(SHEET_RECRUITERS, RECRUITER_HEADERS);
+    ensureHeaders(SHEET_ADMINS, ADMIN_HEADERS);
     ensureHeaders(SHEET_AUDIT, AUDIT_HEADERS);
 
     // Attrition tab has a config row + 12 month rows.
@@ -194,14 +220,13 @@ function setupDatabase() {
       getSheet(SHEET_RECRUITERS).appendRow([uuid(), 'Recruiter (edit me)', true]);
     }
 
+    // Seed default admin user if the Admin_Users tab is empty.
+    adminSheet();
+
     // Properties defaults.
     const props = PropertiesService.getScriptProperties();
     if (!props.getProperty('ALERT_RECIPIENTS')) {
       props.setProperty('ALERT_RECIPIENTS', '');
-    }
-    if (!props.getProperty('ADMIN_PASSWORD_HASH')) {
-      // Default password is 'admin123' — change via setupAdminPassword().
-      setupAdminPassword('admin123');
     }
     return 'Database setup complete.';
   } finally {
@@ -278,6 +303,10 @@ function routeAction(body) {
       case 'saveRecruiter': return handleSaveSetting(body, SHEET_RECRUITERS, RECRUITER_HEADERS, 'Recruiter_Name', 'Recruiter_ID');
       case 'toggleSetting': return handleToggleSetting(body);
       case 'deleteSetting': return handleDeleteSetting(body);
+      case 'listAdmins': return handleListAdmins();
+      case 'saveAdmin': return handleSaveAdmin(body);
+      case 'toggleAdmin': return handleToggleAdmin(body);
+      case 'deleteAdmin': return handleDeleteAdmin(body);
       case 'exportData': return handleExport(body);
       default:
         return json({ ok: false, error: 'Unknown action: ' + action });
@@ -807,6 +836,102 @@ function handleDeleteSetting(body) {
     }
   }
   return json({ ok: false, error: 'Not found' });
+}
+
+// ---------------------------------------------------------------------------
+// Admin Users (Admin_Users tab)
+// ---------------------------------------------------------------------------
+
+function handleListAdmins() {
+  const data = adminSheet().getDataRange().getValues().slice(1);
+  const rows = data.filter(function(r) { return r[1]; }).map(function(r) {
+    return {
+      id: r[0],
+      username: r[1],
+      active: r[4] === true || r[4] === 'TRUE' || r[4] === 'true',
+      createdAt: r[5]
+    };
+  });
+  return json({ ok: true, rows: rows });
+}
+
+function handleSaveAdmin(body) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const p = body.payload || {};
+    const username = String(p.Username || p.username || '').trim().toLowerCase();
+    if (!username) return json({ ok: false, error: 'Username is required' });
+    const sh = adminSheet();
+    const data = sh.getDataRange().getValues();
+    let found = -1;
+    for (let i = 1; i < data.length; i++) {
+      if (data[i][0] === p.Admin_ID || String(data[i][1]).toLowerCase() === username) {
+        if (data[i][0] === p.Admin_ID || !p.Admin_ID) { found = i + 1; break; }
+      }
+    }
+    if (found > 0) {
+      // Update: keep existing hash unless a new password was supplied.
+      if (p.Password) {
+        const salt = Utilities.getUuid().slice(0, 16);
+        data[found - 1][2] = hash(salt, p.Password);
+        data[found - 1][3] = salt;
+      }
+      if (p.Active !== undefined) {
+        data[found - 1][4] = p.Active === true || p.Active === 'true' || p.Active === 'TRUE';
+      }
+      sh.getRange(found, 1, 1, ADMIN_HEADERS.length).setValues([data[found - 1]]);
+      audit('SAVE', SHEET_ADMINS, data[found - 1][0], 'Updated admin ' + username);
+      return json({ ok: true, id: data[found - 1][0] });
+    }
+    if (!p.Password) return json({ ok: false, error: 'Password is required for new users' });
+    const salt = Utilities.getUuid().slice(0, 16);
+    const id = uuid();
+    sh.appendRow([id, username, hash(salt, p.Password), salt, true, nowIso()]);
+    audit('CREATE', SHEET_ADMINS, id, 'Created admin ' + username);
+    return json({ ok: true, id: id });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleToggleAdmin(body) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const sh = adminSheet();
+    const data = sh.getDataRange().getValues();
+    for (let i = 1; i < data.length; i++) {
+      if (data[i][0] === body.id) {
+        const cur = data[i][4] === true || data[i][4] === 'TRUE' || data[i][4] === 'true';
+        sh.getRange(i + 1, 5).setValue(!cur);
+        audit('TOGGLE', SHEET_ADMINS, body.id, 'Admin active set to ' + (!cur));
+        return json({ ok: true, active: !cur });
+      }
+    }
+    return json({ ok: false, error: 'Not found' });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleDeleteAdmin(body) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const sh = adminSheet();
+    const data = sh.getDataRange().getValues();
+    for (let i = 1; i < data.length; i++) {
+      if (data[i][0] === body.id) {
+        sh.deleteRow(i + 1);
+        audit('DELETE', SHEET_ADMINS, body.id, 'Deleted admin user');
+        return json({ ok: true });
+      }
+    }
+    return json({ ok: false, error: 'Not found' });
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 // ---------------------------------------------------------------------------

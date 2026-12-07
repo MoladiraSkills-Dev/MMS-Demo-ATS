@@ -17,7 +17,10 @@
       <div class="text-2xl font-bold tracking-tight text-white">MMS</div>
       <div class="text-sm text-slate-400">Headcount, Attrition &amp; House List</div>
     </div>
-    <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-400">Admin Password</label>
+    <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-400">Username</label>
+    <input id="login-username" type="text" autocomplete="username" value="admin"
+      class="mb-3 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm outline-none focus:border-indigo-500" />
+    <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-400">Password</label>
     <input id="login-password" type="password" autocomplete="current-password"
       class="mb-4 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm outline-none focus:border-indigo-500" />
     <button id="login-btn" class="w-full rounded-lg bg-indigo-600 py-2 text-sm font-semibold text-white hover:bg-indigo-500">
@@ -135,7 +138,7 @@
     <!-- Settings View -->
     <section id="view-settings" class="view hidden">
       <h1 class="mb-4 text-xl font-bold text-white">Admin Settings</h1>
-      <div class="grid gap-6 lg:grid-cols-2">
+      <div class="grid gap-6 lg:grid-cols-3">
         <div class="rounded-xl border border-slate-800 bg-slate-900 p-4">
           <h3 class="mb-3 text-sm font-semibold text-white">Clients</h3>
           <div class="mb-3 flex gap-2">
@@ -151,6 +154,15 @@
             <button id="add-recruiter" class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold hover:bg-indigo-500">Add</button>
           </div>
           <table id="recruiters-table" class="data-table"></table>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-slate-900 p-4">
+          <h3 class="mb-3 text-sm font-semibold text-white">Admin Users</h3>
+          <div class="mb-3 flex gap-2">
+            <input id="new-admin-user" placeholder="Username" class="w-28 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm outline-none focus:border-indigo-500" />
+            <input id="new-admin-pass" type="password" placeholder="Password" class="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm outline-none focus:border-indigo-500" />
+            <button id="add-admin" class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold hover:bg-indigo-500">Add</button>
+          </div>
+          <table id="admins-table" class="data-table"></table>
         </div>
       </div>
       <div class="mt-6 rounded-xl border border-slate-800 bg-slate-900 p-4">

@@ -14,6 +14,7 @@ const state = {
   houseList: null,
   clients: [],
   recruiters: [],
+  admins: [],
   view: 'attrition',
   revealPII: false,
   expiryFilter: 'all',
@@ -45,8 +46,8 @@ async function api(action, payload) {
   return data;
 }
 
-async function login(password) {
-  const res = await fetch(apiUrl({ action: 'login', username: 'admin', password }));
+async function login(username, password) {
+  const res = await fetch(apiUrl({ action: 'login', username, password }));
   const data = await res.json();
   if (!data.ok) throw new Error(data.error || 'Login failed');
   state.token = data.token;
@@ -671,6 +672,59 @@ function renderSettings() {
   renderSettingTable($('#clients-table'), state.clients, 'clients');
   // Recruiters
   renderSettingTable($('#recruiters-table'), state.recruiters, 'recruiters');
+  // Admin users
+  const cols = [
+    { key: 'username', label: 'Username' },
+    {
+      key: 'active', label: 'Active', render: r =>
+        `<span class="badge ${r.active ? 'badge-green' : 'badge-slate'}">${r.active ? 'Yes' : 'No'}</span>`,
+    },
+    { key: 'createdAt', label: 'Created', render: r => fmtDate(r.createdAt) },
+    {
+      label: 'Actions', render: r => `
+        <button class="row-btn" onclick="resetAdminPassword('${r.id}','${esc(r.username)}')">Reset PW</button>
+        <button class="row-btn" onclick="toggleAdmin('${r.id}')">${r.active ? 'Deactivate' : 'Activate'}</button>
+        <button class="row-btn row-btn-danger" onclick="deleteAdmin('${r.id}')">Delete</button>`,
+    },
+  ];
+  renderTable($('#admins-table'), cols, state.admins);
+}
+
+async function addAdmin() {
+  const username = $('#new-admin-user').value.trim();
+  const password = $('#new-admin-pass').value;
+  if (!username || !password) { toast('Username and password required.', true); return; }
+  try {
+    await api('saveAdmin', { payload: { Username: username, Password: password } });
+    $('#new-admin-user').value = '';
+    $('#new-admin-pass').value = '';
+    await refreshSettings();
+    toast('Admin user added.');
+  } catch (e) { toast(e.message, true); }
+}
+
+async function resetAdminPassword(id, username) {
+  const password = prompt('New password for ' + username + ':');
+  if (!password) return;
+  try {
+    await api('saveAdmin', { payload: { Admin_ID: id, Password: password } });
+    toast('Password updated.');
+  } catch (e) { toast(e.message, true); }
+}
+
+async function toggleAdmin(id) {
+  try {
+    await api('toggleAdmin', { id });
+    await refreshSettings();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function deleteAdmin(id) {
+  if (!confirm('Delete this admin user?')) return;
+  try {
+    await api('deleteAdmin', { id });
+    await refreshSettings();
+  } catch (e) { toast(e.message, true); }
 }
 
 function renderSettingTable(tableEl, rows, sheet) {
@@ -716,9 +770,10 @@ async function deleteSetting(sheet, id) {
 }
 
 async function refreshSettings() {
-  const [c, r] = await Promise.all([api('listClients'), api('listRecruiters')]);
+  const [c, r, a] = await Promise.all([api('listClients'), api('listRecruiters'), api('listAdmins')]);
   state.clients = c.rows;
   state.recruiters = r.rows;
+  state.admins = a.rows;
   // Update meta lists
   if (state.meta) {
     state.meta.clients = state.clients.filter(x => x.active).map(x => x.name);
@@ -754,17 +809,19 @@ async function exportCSV(which) {
 async function boot() {
   // Event wiring
   $('#login-btn').onclick = async () => {
+    const username = $('#login-username').value.trim() || 'admin';
     const pw = $('#login-password').value;
     $('#login-error').classList.add('hidden');
     try {
-      await login(pw);
+      await login(username, pw);
       await initApp();
     } catch (e) {
       $('#login-error').textContent = e.message;
       $('#login-error').classList.remove('hidden');
     }
   };
-  $('#login-password').addEventListener('keydown', e => { if (e.key === 'Enter') $('#login-btn').click(); });
+  ['#login-username', '#login-password'].forEach(sel =>
+    $(sel).addEventListener('keydown', e => { if (e.key === 'Enter') $('#login-btn').click(); }));
   $('#logout-btn').onclick = logout;
   $$('.nav-btn').forEach(b => b.onclick = () => switchView(b.dataset.view));
 
@@ -790,6 +847,7 @@ async function boot() {
   // Settings
   $('#add-client').onclick = () => addSetting('clients', '#new-client');
   $('#add-recruiter').onclick = () => addSetting('recruiters', '#new-recruiter');
+  $('#add-admin').onclick = addAdmin;
 
   // Export
   $$('.export-btn').forEach(b => b.onclick = () => exportCSV(b.dataset.export));
