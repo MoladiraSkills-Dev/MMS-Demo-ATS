@@ -22,7 +22,7 @@
    - This creates all 6 tabs, header rows, the 12 monthly rows for 2027, seeds default settings, and sets a default admin password of `admin123`.
 5. **Set the admin password (recommended):** in the Apps Script editor, run:
    ```javascript
-   setupAdminPassword_('YourStrongPassword', 'any-salt-string')
+   setupAdminPassword('YourStrongPassword', 'any-salt-string')
    ```
    Or set script properties manually (see step 4).
 6. **Deploy → New deployment → Web app:**
@@ -37,7 +37,7 @@ In Apps Script: **Project Settings (gear icon) → Script Properties → Add scr
 
 | Property | Value |
 |---|---|
-| `ADMIN_PASSWORD_HASH` | Set automatically by `setupDatabase()` (SHA-256, salted). To change: run `setupAdminPassword_('newpassword')` in the editor. |
+| `ADMIN_PASSWORD_HASH` | Set automatically by `setupDatabase()` (SHA-256, salted). To change: run `setupAdminPassword('newpassword')` in the editor. |
 | `ADMIN_SALT` | Set automatically alongside the hash. |
 | `ALERT_RECIPIENTS` | Comma-separated admin emails for the daily expiry digest, e.g. `hr@mms.co.za,ops@mms.co.za`. |
 

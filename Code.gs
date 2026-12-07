@@ -58,7 +58,7 @@ const WORK_HOURS_MONTH = 176; // 22 days * 8 hours
 // Setup & Helpers
 // ---------------------------------------------------------------------------
 
-function getSheet_(name) {
+function getSheet(name) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sh = ss.getSheetByName(name);
   if (!sh) {
@@ -67,13 +67,13 @@ function getSheet_(name) {
   return sh;
 }
 
-function getValues_(name) {
-  const sh = getSheet_(name);
+function getValues(name) {
+  const sh = getSheet(name);
   const data = sh.getDataRange().getValues();
   return data;
 }
 
-function writeHeaders_(sh, headers) {
+function writeHeaders(sh, headers) {
   const existing = sh.getRange(1, 1, 1, Math.max(headers.length, 1)).getValues()[0];
   const needsWrite = headers.some((h, i) => existing[i] !== h);
   if (needsWrite || sh.getLastRow() === 0) {
@@ -83,25 +83,25 @@ function writeHeaders_(sh, headers) {
   }
 }
 
-function ensureHeaders_(name, headers) {
-  const sh = getSheet_(name);
-  writeHeaders_(sh, headers);
+function ensureHeaders(name, headers) {
+  const sh = getSheet(name);
+  writeHeaders(sh, headers);
   return sh;
 }
 
-function uuid_() {
+function uuid() {
   return Utilities.getUuid();
 }
 
-function todaySast_() {
+function todaySast() {
   return Utilities.formatDate(new Date(), 'Africa/Johannesburg', 'yyyy-MM-dd');
 }
 
-function nowIso_() {
+function nowIso() {
   return new Date().toISOString();
 }
 
-function hash_(salt, value) {
+function hash(salt, value) {
   const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + '|' + value);
   return bytes.map(function(b) {
     const v = (b < 0 ? b + 256 : b).toString(16);
@@ -109,7 +109,7 @@ function hash_(salt, value) {
   }).join('');
 }
 
-function getProp_(key, def) {
+function getProp(key, def) {
   const v = PropertiesService.getScriptProperties().getProperty(key);
   return v === null || v === undefined ? def : v;
 }
@@ -118,41 +118,41 @@ function getProp_(key, def) {
 // Auth / Sessions
 // ---------------------------------------------------------------------------
 
-function setupAdminPassword_(password, salt) {
+function setupAdminPassword(password, salt) {
   // One-time helper: run once in the Apps Script editor to seed credentials.
   if (!salt) salt = Utilities.getUuid().slice(0, 16);
   PropertiesService.getScriptProperties().setProperties({
     ADMIN_SALT: salt,
-    ADMIN_PASSWORD_HASH: hash_(salt, password)
+    ADMIN_PASSWORD_HASH: hash(salt, password)
   });
   return 'Admin credentials saved.';
 }
 
-function login_(payload) {
+function login(payload) {
   const username = (payload.username || 'admin').trim().toLowerCase();
   const password = payload.password || '';
-  if (username !== 'admin') return json_({ ok: false, error: 'Invalid credentials' });
-  const salt = getProp_('ADMIN_SALT', '');
-  const expected = getProp_('ADMIN_PASSWORD_HASH', '');
-  if (!salt || !expected || hash_(salt, password) !== expected) {
-    return json_({ ok: false, error: 'Invalid credentials' });
+  if (username !== 'admin') return json({ ok: false, error: 'Invalid credentials' });
+  const salt = getProp('ADMIN_SALT', '');
+  const expected = getProp('ADMIN_PASSWORD_HASH', '');
+  if (!salt || !expected || hash(salt, password) !== expected) {
+    return json({ ok: false, error: 'Invalid credentials' });
   }
-  const token = uuid_();
+  const token = uuid();
   CacheService.getScriptCache().put('sess:' + token, 'admin', 60 * 60 * 8); // 8 hours
-  return json_({ ok: true, token: token, expiresIn: 28800 });
+  return json({ ok: true, token: token, expiresIn: 28800 });
 }
 
-function requireAuth_(token) {
+function requireAuth(token) {
   if (!token) return false;
   return CacheService.getScriptCache().get('sess:' + token) !== null;
 }
 
-function audit_(action, tab, recordId, details) {
-  const sh = ensureHeaders_(SHEET_AUDIT, AUDIT_HEADERS);
-  sh.appendRow([nowIso_(), 'admin', action, tab, recordId || '', details || '']);
+function audit(action, tab, recordId, details) {
+  const sh = ensureHeaders(SHEET_AUDIT, AUDIT_HEADERS);
+  sh.appendRow([nowIso(), 'admin', action, tab, recordId || '', details || '']);
 }
 
-function json_(obj) {
+function json(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
 }
@@ -165,14 +165,14 @@ function setupDatabase() {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    ensureHeaders_(SHEET_ROSTER, ROSTER_HEADERS);
-    ensureHeaders_(SHEET_EXITS, EXITS_HEADERS);
-    ensureHeaders_(SHEET_CLIENTS, CLIENT_HEADERS);
-    ensureHeaders_(SHEET_RECRUITERS, RECRUITER_HEADERS);
-    ensureHeaders_(SHEET_AUDIT, AUDIT_HEADERS);
+    ensureHeaders(SHEET_ROSTER, ROSTER_HEADERS);
+    ensureHeaders(SHEET_EXITS, EXITS_HEADERS);
+    ensureHeaders(SHEET_CLIENTS, CLIENT_HEADERS);
+    ensureHeaders(SHEET_RECRUITERS, RECRUITER_HEADERS);
+    ensureHeaders(SHEET_AUDIT, AUDIT_HEADERS);
 
     // Attrition tab has a config row + 12 month rows.
-    const attr = ensureHeaders_(SHEET_ATTRITION, ATTRITION_HEADERS);
+    const attr = ensureHeaders(SHEET_ATTRITION, ATTRITION_HEADERS);
     const attrData = attr.getDataRange().getValues();
     if (attrData.length <= 1) {
       attr.appendRow(['Opening_Headcount_Jan_1_2027', '2027-01-01', 0, 'Opening headcount on 1 Jan 2027']);
@@ -183,15 +183,15 @@ function setupDatabase() {
     }
 
     // Seed default settings if empty.
-    const clients = getValues_(SHEET_CLIENTS);
+    const clients = getValues(SHEET_CLIENTS);
     if (clients.length <= 1) {
       [['Client_A', 'Example Client (edit me)']].forEach(function(c) {
-        getSheet_(SHEET_CLIENTS).appendRow([uuid_(), c[1], true]);
+        getSheet(SHEET_CLIENTS).appendRow([uuid(), c[1], true]);
       });
     }
-    const recs = getValues_(SHEET_RECRUITERS);
+    const recs = getValues(SHEET_RECRUITERS);
     if (recs.length <= 1) {
-      getSheet_(SHEET_RECRUITERS).appendRow([uuid_(), 'Recruiter (edit me)', true]);
+      getSheet(SHEET_RECRUITERS).appendRow([uuid(), 'Recruiter (edit me)', true]);
     }
 
     // Properties defaults.
@@ -200,8 +200,8 @@ function setupDatabase() {
       props.setProperty('ALERT_RECIPIENTS', '');
     }
     if (!props.getProperty('ADMIN_PASSWORD_HASH')) {
-      // Default password is 'admin123' — change via setupAdminPassword_().
-      setupAdminPassword_('admin123');
+      // Default password is 'admin123' — change via setupAdminPassword().
+      setupAdminPassword('admin123');
     }
     return 'Database setup complete.';
   } finally {
@@ -221,9 +221,9 @@ function doPost(e) {
     } else if (e && e.parameter && e.parameter.payload) {
       body = JSON.parse(e.parameter.payload);
     }
-    return routeAction_(body);
+    return routeAction(body);
   } catch (err) {
-    return json_({ ok: false, error: String(err && err.message ? err.message : err) });
+    return json({ ok: false, error: String(err && err.message ? err.message : err) });
   }
 }
 
@@ -240,50 +240,50 @@ function doGet(e) {
         body = e.parameter;
       }
     }
-    return routeAction_(body);
+    return routeAction(body);
   } catch (err) {
-    return json_({ ok: false, error: String(err && err.message ? err.message : err) });
+    return json({ ok: false, error: String(err && err.message ? err.message : err) });
   }
 }
 
-function routeAction_(body) {
+function routeAction(body) {
   try {
     const action = body.action || '';
 
     // Login is the only unauthenticated route.
-    if (action === 'login') return login_(body);
+    if (action === 'login') return login(body);
 
-    if (!requireAuth_(body.token)) {
-      return json_({ ok: false, error: 'Unauthorized', code: 401 });
+    if (!requireAuth(body.token)) {
+      return json({ ok: false, error: 'Unauthorized', code: 401 });
     }
 
     switch (action) {
       case 'logout':
         CacheService.getScriptCache().remove('sess:' + body.token);
-        return json_({ ok: true });
-      case 'getMeta': return handleGetMeta_();
-      case 'getRoster': return handleGetRoster_();
-      case 'saveEmployee': return handleSaveEmployee_(body);
-      case 'deleteEmployee': return handleDeleteEmployee_(body);
-      case 'extendContract': return handleExtendContract_(body);
-      case 'logExit': return handleLogExit_(body);
-      case 'getExits': return handleGetExits_();
-      case 'deleteExit': return handleDeleteExit_(body);
-      case 'getAttrition': return handleGetAttrition_();
-      case 'saveAttrition': return handleSaveAttrition_(body);
-      case 'getHouseList': return handleGetHouseList_();
-      case 'listClients': return handleListSettings_(SHEET_CLIENTS, CLIENT_HEADERS, 'Client_Name');
-      case 'listRecruiters': return handleListSettings_(SHEET_RECRUITERS, RECRUITER_HEADERS, 'Recruiter_Name');
-      case 'saveClient': return handleSaveSetting_(body, SHEET_CLIENTS, CLIENT_HEADERS, 'Client_Name', 'Client_ID');
-      case 'saveRecruiter': return handleSaveSetting_(body, SHEET_RECRUITERS, RECRUITER_HEADERS, 'Recruiter_Name', 'Recruiter_ID');
-      case 'toggleSetting': return handleToggleSetting_(body);
-      case 'deleteSetting': return handleDeleteSetting_(body);
-      case 'exportData': return handleExport_(body);
+        return json({ ok: true });
+      case 'getMeta': return handleGetMeta();
+      case 'getRoster': return handleGetRoster();
+      case 'saveEmployee': return handleSaveEmployee(body);
+      case 'deleteEmployee': return handleDeleteEmployee(body);
+      case 'extendContract': return handleExtendContract(body);
+      case 'logExit': return handleLogExit(body);
+      case 'getExits': return handleGetExits();
+      case 'deleteExit': return handleDeleteExit(body);
+      case 'getAttrition': return handleGetAttrition();
+      case 'saveAttrition': return handleSaveAttrition(body);
+      case 'getHouseList': return handleGetHouseList();
+      case 'listClients': return handleListSettings(SHEET_CLIENTS, CLIENT_HEADERS, 'Client_Name');
+      case 'listRecruiters': return handleListSettings(SHEET_RECRUITERS, RECRUITER_HEADERS, 'Recruiter_Name');
+      case 'saveClient': return handleSaveSetting(body, SHEET_CLIENTS, CLIENT_HEADERS, 'Client_Name', 'Client_ID');
+      case 'saveRecruiter': return handleSaveSetting(body, SHEET_RECRUITERS, RECRUITER_HEADERS, 'Recruiter_Name', 'Recruiter_ID');
+      case 'toggleSetting': return handleToggleSetting(body);
+      case 'deleteSetting': return handleDeleteSetting(body);
+      case 'exportData': return handleExport(body);
       default:
-        return json_({ ok: false, error: 'Unknown action: ' + action });
+        return json({ ok: false, error: 'Unknown action: ' + action });
     }
   } catch (err) {
-    return json_({ ok: false, error: String(err && err.message ? err.message : err) });
+    return json({ ok: false, error: String(err && err.message ? err.message : err) });
   }
 }
 
@@ -291,25 +291,25 @@ function routeAction_(body) {
 // Meta / shared data
 // ---------------------------------------------------------------------------
 
-function handleGetMeta_() {
-  const clients = getValues_(SHEET_CLIENTS).slice(1)
+function handleGetMeta() {
+  const clients = getValues(SHEET_CLIENTS).slice(1)
     .filter(function(r) { return r[2] === true || r[2] === 'TRUE' || r[2] === 'true'; })
     .map(function(r) { return r[1]; });
-  const recruiters = getValues_(SHEET_RECRUITERS).slice(1)
+  const recruiters = getValues(SHEET_RECRUITERS).slice(1)
     .filter(function(r) { return r[2] === true || r[2] === 'TRUE' || r[2] === 'true'; })
     .map(function(r) { return r[1]; });
-  return json_({
+  return json({
     ok: true,
-    today: todaySast_(),
+    today: todaySast(),
     exitCategories: EXIT_CATEGORIES,
     clients: clients,
     recruiters: recruiters
   });
 }
 
-function readTable_(name, headers) {
-  ensureHeaders_(name, headers);
-  const data = getValues_(name).slice(1);
+function readTable(name, headers) {
+  ensureHeaders(name, headers);
+  const data = getValues(name).slice(1);
   return data.map(function(row) {
     const obj = {};
     headers.forEach(function(h, i) { obj[h] = row[i]; });
@@ -321,7 +321,7 @@ function readTable_(name, headers) {
 // Salary helpers
 // ---------------------------------------------------------------------------
 
-function computeSalary_(payType, hourlyRate, monthlySalary) {
+function computeSalary(payType, hourlyRate, monthlySalary) {
   hourlyRate = parseFloat(hourlyRate) || 0;
   monthlySalary = parseFloat(monthlySalary) || 0;
   if (payType === 'Hourly') {
@@ -340,22 +340,22 @@ function computeSalary_(payType, hourlyRate, monthlySalary) {
 // Roster
 // ---------------------------------------------------------------------------
 
-function handleGetRoster_() {
-  const rows = readTable_(SHEET_ROSTER, ROSTER_HEADERS);
-  return json_({ ok: true, rows: rows });
+function handleGetRoster() {
+  const rows = readTable(SHEET_ROSTER, ROSTER_HEADERS);
+  return json({ ok: true, rows: rows });
 }
 
-function handleSaveEmployee_(body) {
+function handleSaveEmployee(body) {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
     const p = body.payload || {};
-    if (!p.Full_Name) return json_({ ok: false, error: 'Full_Name is required' });
-    const sal = computeSalary_(p.Pay_Type, p.Hourly_Rate, p.Monthly_Salary);
-    const sh = ensureHeaders_(SHEET_ROSTER, ROSTER_HEADERS);
+    if (!p.Full_Name) return json({ ok: false, error: 'Full_Name is required' });
+    const sal = computeSalary(p.Pay_Type, p.Hourly_Rate, p.Monthly_Salary);
+    const sh = ensureHeaders(SHEET_ROSTER, ROSTER_HEADERS);
     const data = sh.getDataRange().getValues();
     const row = [
-      p.Record_ID || uuid_(),
+      p.Record_ID || uuid(),
       p.Employee_No || '', p.Full_Name || '', p.ID_Passport || '',
       p.Contact_No || '', p.Email_Address || '', p.Client || '',
       p.Position || '', p.Supervisor || '', p.CEO_COO || '',
@@ -364,7 +364,7 @@ function handleSaveEmployee_(body) {
       p.Pay_Type === 'Hourly' ? 'Hourly' : 'Monthly',
       sal.hourlyRate, sal.monthlySalary,
       p.Status === 'Exited' ? 'Exited' : 'Active',
-      nowIso_()
+      nowIso()
     ];
     const id = row[0];
     let found = -1;
@@ -373,54 +373,54 @@ function handleSaveEmployee_(body) {
     }
     if (found > 0) {
       sh.getRange(found, 1, 1, ROSTER_HEADERS.length).setValues([row]);
-      audit_('UPDATE', SHEET_ROSTER, id, 'Updated employee ' + p.Full_Name);
+      audit('UPDATE', SHEET_ROSTER, id, 'Updated employee ' + p.Full_Name);
     } else {
       sh.appendRow(row);
-      audit_('CREATE', SHEET_ROSTER, id, 'Created employee ' + p.Full_Name);
+      audit('CREATE', SHEET_ROSTER, id, 'Created employee ' + p.Full_Name);
     }
-    return json_({ ok: true, recordId: id });
+    return json({ ok: true, recordId: id });
   } finally {
     lock.releaseLock();
   }
 }
 
-function handleDeleteEmployee_(body) {
+function handleDeleteEmployee(body) {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
     const id = body.recordId;
-    const sh = getSheet_(SHEET_ROSTER);
+    const sh = getSheet(SHEET_ROSTER);
     const data = sh.getDataRange().getValues();
     for (let i = 1; i < data.length; i++) {
       if (data[i][0] === id) {
         sh.deleteRow(i + 1);
-        audit_('DELETE', SHEET_ROSTER, id, 'Deleted employee record');
-        return json_({ ok: true });
+        audit('DELETE', SHEET_ROSTER, id, 'Deleted employee record');
+        return json({ ok: true });
       }
     }
-    return json_({ ok: false, error: 'Record not found' });
+    return json({ ok: false, error: 'Record not found' });
   } finally {
     lock.releaseLock();
   }
 }
 
-function handleExtendContract_(body) {
+function handleExtendContract(body) {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
     const p = body.payload || {};
-    const sh = getSheet_(SHEET_ROSTER);
+    const sh = getSheet(SHEET_ROSTER);
     const data = sh.getDataRange().getValues();
     for (let i = 1; i < data.length; i++) {
       if (data[i][0] === p.Record_ID) {
         data[i][13] = p.End_Date || data[i][13]; // End_Date
-        data[i][18] = nowIso_(); // Last_Updated
+        data[i][18] = nowIso(); // Last_Updated
         sh.getRange(i + 1, 1, 1, ROSTER_HEADERS.length).setValues([data[i]]);
-        audit_('EXTEND', SHEET_ROSTER, p.Record_ID, 'End date extended to ' + data[i][13]);
-        return json_({ ok: true });
+        audit('EXTEND', SHEET_ROSTER, p.Record_ID, 'End date extended to ' + data[i][13]);
+        return json({ ok: true });
       }
     }
-    return json_({ ok: false, error: 'Record not found' });
+    return json({ ok: false, error: 'Record not found' });
   } finally {
     lock.releaseLock();
   }
@@ -430,7 +430,7 @@ function handleExtendContract_(body) {
 // Exits
 // ---------------------------------------------------------------------------
 
-function computeExitDerived_(startDate, endDate) {
+function computeExitDerived(startDate, endDate) {
   const s = new Date(String(startDate).slice(0, 10) + 'T00:00:00Z').getTime();
   const e = new Date(String(endDate).slice(0, 10) + 'T00:00:00Z').getTime();
   if (isNaN(s) || isNaN(e)) return { days: 0, within90: 'N/A' };
@@ -438,15 +438,15 @@ function computeExitDerived_(startDate, endDate) {
   return { days: days, within90: days <= 90 ? 'Yes' : 'No' };
 }
 
-function buildExitRow_(p, sourceRecordId) {
+function buildExitRow(p, sourceRecordId) {
   const cat = p.Exit_Category || '';
   if (EXIT_CATEGORIES.indexOf(cat) === -1) {
     throw new Error('Invalid Exit_Category');
   }
-  const derived = computeExitDerived_(p.Start_Date, p.End_Date);
-  const sal = computeSalary_(p.Pay_Type, p.Hourly_Rate, p.Monthly_Salary);
+  const derived = computeExitDerived(p.Start_Date, p.End_Date);
+  const sal = computeSalary(p.Pay_Type, p.Hourly_Rate, p.Monthly_Salary);
   return [
-    p.Exit_ID || uuid_(),
+    p.Exit_ID || uuid(),
     sourceRecordId || p.Source_Record_ID || '',
     p.Employee_No || '', p.Full_Name || '', p.ID_Passport || '',
     p.Contact_No || '', p.Email_Address || '', p.Client_Site || '',
@@ -461,73 +461,73 @@ function buildExitRow_(p, sourceRecordId) {
     p.Redeployment_Offered || 'N/A',
     p.Regretted_Loss || 'N/A',
     p.Recruiter || '', p.Notes || '',
-    nowIso_()
+    nowIso()
   ];
 }
 
-function appendExit_(p, sourceRecordId) {
-  const sh = ensureHeaders_(SHEET_EXITS, EXITS_HEADERS);
-  const row = buildExitRow_(p, sourceRecordId);
+function appendExit(p, sourceRecordId) {
+  const sh = ensureHeaders(SHEET_EXITS, EXITS_HEADERS);
+  const row = buildExitRow(p, sourceRecordId);
   sh.appendRow(row);
   return row[0];
 }
 
-function handleLogExit_(body) {
+function handleLogExit(body) {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
     const p = body.payload || {};
     if (!p.Full_Name || !p.Exit_Category) {
-      return json_({ ok: false, error: 'Full_Name and Exit_Category are required' });
+      return json({ ok: false, error: 'Full_Name and Exit_Category are required' });
     }
     let exitId;
     let rosterId = p.Source_Record_ID || null;
     if (rosterId) {
       // Terminate from roster: update roster status then write exit row.
-      const rsh = getSheet_(SHEET_ROSTER);
+      const rsh = getSheet(SHEET_ROSTER);
       const rdata = rsh.getDataRange().getValues();
       for (let i = 1; i < rdata.length; i++) {
         if (rdata[i][0] === rosterId) {
           rdata[i][13] = p.End_Date || rdata[i][13];
           rdata[i][17] = 'Exited';
-          rdata[i][18] = nowIso_();
+          rdata[i][18] = nowIso();
           rsh.getRange(i + 1, 1, 1, ROSTER_HEADERS.length).setValues([rdata[i]]);
           break;
         }
       }
-      exitId = appendExit_(p, rosterId);
-      audit_('TERMINATE', SHEET_ROSTER, rosterId, 'Logged exit ' + exitId + ' for ' + p.Full_Name);
+      exitId = appendExit(p, rosterId);
+      audit('TERMINATE', SHEET_ROSTER, rosterId, 'Logged exit ' + exitId + ' for ' + p.Full_Name);
     } else {
-      exitId = appendExit_(p, '');
-      audit_('LOG_EXIT', SHEET_EXITS, exitId, 'Standalone exit for ' + p.Full_Name);
+      exitId = appendExit(p, '');
+      audit('LOG_EXIT', SHEET_EXITS, exitId, 'Standalone exit for ' + p.Full_Name);
     }
-    audit_('CREATE', SHEET_EXITS, exitId, 'Exit logged: ' + p.Exit_Category);
-    return json_({ ok: true, exitId: exitId });
+    audit('CREATE', SHEET_EXITS, exitId, 'Exit logged: ' + p.Exit_Category);
+    return json({ ok: true, exitId: exitId });
   } finally {
     lock.releaseLock();
   }
 }
 
-function handleGetExits_() {
-  const rows = readTable_(SHEET_EXITS, EXITS_HEADERS);
-  return json_({ ok: true, rows: rows });
+function handleGetExits() {
+  const rows = readTable(SHEET_EXITS, EXITS_HEADERS);
+  return json({ ok: true, rows: rows });
 }
 
-function handleDeleteExit_(body) {
+function handleDeleteExit(body) {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
     const id = body.exitId || body.recordId;
-    const sh = getSheet_(SHEET_EXITS);
+    const sh = getSheet(SHEET_EXITS);
     const data = sh.getDataRange().getValues();
     for (let i = 1; i < data.length; i++) {
       if (data[i][0] === id) {
         sh.deleteRow(i + 1);
-        audit_('DELETE', SHEET_EXITS, id, 'Deleted exit record');
-        return json_({ ok: true });
+        audit('DELETE', SHEET_EXITS, id, 'Deleted exit record');
+        return json({ ok: true });
       }
     }
-    return json_({ ok: false, error: 'Record not found' });
+    return json({ ok: false, error: 'Record not found' });
   } finally {
     lock.releaseLock();
   }
@@ -537,8 +537,8 @@ function handleDeleteExit_(body) {
 // Attrition 2027 — server-side aggregation
 // ---------------------------------------------------------------------------
 
-function readAttritionInputs_() {
-  const data = getValues_(SHEET_ATTRITION);
+function readAttritionInputs() {
+  const data = getValues(SHEET_ATTRITION);
   let opening = 0;
   const months = [];
   for (let i = 1; i < data.length; i++) {
@@ -559,8 +559,8 @@ function readAttritionInputs_() {
   return { opening: opening, months: months };
 }
 
-function computeAttrition_(exitsRows) {
-  const inputs = readAttritionInputs_();
+function computeAttrition(exitsRows) {
+  const inputs = readAttritionInputs();
   // Bucket counts per month.
   const byMonth = {};
   exitsRows.forEach(function(r) {
@@ -635,17 +635,17 @@ function computeAttrition_(exitsRows) {
   };
 }
 
-function handleGetAttrition_() {
-  const exits = readTable_(SHEET_EXITS, EXITS_HEADERS);
-  return json_(computeAttrition_(exits));
+function handleGetAttrition() {
+  const exits = readTable(SHEET_EXITS, EXITS_HEADERS);
+  return json(computeAttrition(exits));
 }
 
-function handleSaveAttrition_(body) {
+function handleSaveAttrition(body) {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
     const p = body.payload || {};
-    const sh = getSheet_(SHEET_ATTRITION);
+    const sh = getSheet(SHEET_ATTRITION);
     const data = sh.getDataRange().getValues();
     if (p.Opening_Headcount_Jan_1_2027 !== undefined) {
       for (let i = 1; i < data.length; i++) {
@@ -655,7 +655,7 @@ function handleSaveAttrition_(body) {
           break;
         }
       }
-      audit_('UPDATE', SHEET_ATTRITION, 'config', 'Opening headcount set to ' + data[1][2]);
+      audit('UPDATE', SHEET_ATTRITION, 'config', 'Opening headcount set to ' + data[1][2]);
     }
     (p.months || []).forEach(function(m) {
       for (let i = 1; i < data.length; i++) {
@@ -666,9 +666,9 @@ function handleSaveAttrition_(body) {
         }
       }
     });
-    audit_('UPDATE', SHEET_ATTRITION, 'months', 'Updated ' + (p.months || []).length + ' month rows');
-    const exits = readTable_(SHEET_EXITS, EXITS_HEADERS);
-    return json_(computeAttrition_(exits));
+    audit('UPDATE', SHEET_ATTRITION, 'months', 'Updated ' + (p.months || []).length + ' month rows');
+    const exits = readTable(SHEET_EXITS, EXITS_HEADERS);
+    return json(computeAttrition(exits));
   } finally {
     lock.releaseLock();
   }
@@ -678,17 +678,17 @@ function handleSaveAttrition_(body) {
 // House List
 // ---------------------------------------------------------------------------
 
-function daysRemaining_(endDateStr) {
+function daysRemaining(endDateStr) {
   const end = new Date(String(endDateStr).slice(0, 10) + 'T00:00:00Z').getTime();
-  const today = new Date(todaySast_() + 'T00:00:00Z').getTime();
+  const today = new Date(todaySast() + 'T00:00:00Z').getTime();
   if (isNaN(end)) return null;
   return Math.floor((end - today) / 86400000);
 }
 
-function handleGetHouseList_() {
-  const roster = readTable_(SHEET_ROSTER, ROSTER_HEADERS);
-  const exits = readTable_(SHEET_EXITS, EXITS_HEADERS);
-  const today = todaySast_();
+function handleGetHouseList() {
+  const roster = readTable(SHEET_ROSTER, ROSTER_HEADERS);
+  const exits = readTable(SHEET_EXITS, EXITS_HEADERS);
+  const today = todaySast();
 
   const byClient = {};
   function bucket(client) {
@@ -709,7 +709,7 @@ function handleGetHouseList_() {
     c.active += 1;
     c.payroll += parseFloat(r.Monthly_Salary) || 0;
     if (r.End_Date) {
-      const d = daysRemaining_(r.End_Date);
+      const d = daysRemaining(r.End_Date);
       if (d !== null) {
         if (d <= 0) c.exp1 += 1;
         else if (d <= 15) c.exp15 += 1;
@@ -738,31 +738,31 @@ function handleGetHouseList_() {
     return c;
   }).sort(function(a, b) { return a.client < b.client ? -1 : 1; });
 
-  return json_({ ok: true, today: today, clients: clients });
+  return json({ ok: true, today: today, clients: clients });
 }
 
 // ---------------------------------------------------------------------------
 // Settings (Clients / Recruiters)
 // ---------------------------------------------------------------------------
 
-function handleListSettings_(sheetName, headers, nameField) {
-  const sh = ensureHeaders_(sheetName, headers);
+function handleListSettings(sheetName, headers, nameField) {
+  const sh = ensureHeaders(sheetName, headers);
   const data = sh.getDataRange().getValues().slice(1);
   const rows = data.filter(function(r) { return r[1]; }).map(function(r) {
     return { id: r[0], name: r[1], active: r[2] === true || r[2] === 'TRUE' || r[2] === 'true' };
   });
-  return json_({ ok: true, rows: rows });
+  return json({ ok: true, rows: rows });
 }
 
-function handleSaveSetting_(body, sheetName, headers, nameField, idField) {
+function handleSaveSetting(body, sheetName, headers, nameField, idField) {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
     const p = body.payload || {};
-    if (!p.name) return json_({ ok: false, error: 'Name is required' });
-    const sh = ensureHeaders_(sheetName, headers);
+    if (!p.name) return json({ ok: false, error: 'Name is required' });
+    const sh = ensureHeaders(sheetName, headers);
     const data = sh.getDataRange().getValues();
-    const row = [p.id || uuid_(), p.name, p.active !== false];
+    const row = [p.id || uuid(), p.name, p.active !== false];
     let found = -1;
     for (let i = 1; i < data.length; i++) {
       if (data[i][0] === row[0]) { found = i + 1; break; }
@@ -772,64 +772,64 @@ function handleSaveSetting_(body, sheetName, headers, nameField, idField) {
     } else {
       sh.appendRow(row);
     }
-    audit_('SAVE', sheetName, row[0], 'Saved ' + nameField + ': ' + p.name);
-    return json_({ ok: true, id: row[0] });
+    audit('SAVE', sheetName, row[0], 'Saved ' + nameField + ': ' + p.name);
+    return json({ ok: true, id: row[0] });
   } finally {
     lock.releaseLock();
   }
 }
 
-function handleToggleSetting_(body) {
+function handleToggleSetting(body) {
   const sheetName = body.sheet === 'recruiters' ? SHEET_RECRUITERS : SHEET_CLIENTS;
   const headers = sheetName === SHEET_RECRUITERS ? RECRUITER_HEADERS : CLIENT_HEADERS;
-  const sh = getSheet_(sheetName);
+  const sh = getSheet(sheetName);
   const data = sh.getDataRange().getValues();
   for (let i = 1; i < data.length; i++) {
     if (data[i][0] === body.id) {
       const cur = data[i][2] === true || data[i][2] === 'TRUE' || data[i][2] === 'true';
       sh.getRange(i + 1, 3).setValue(!cur);
-      audit_('TOGGLE', sheetName, body.id, 'Active set to ' + (!cur));
-      return json_({ ok: true, active: !cur });
+      audit('TOGGLE', sheetName, body.id, 'Active set to ' + (!cur));
+      return json({ ok: true, active: !cur });
     }
   }
-  return json_({ ok: false, error: 'Not found' });
+  return json({ ok: false, error: 'Not found' });
 }
 
-function handleDeleteSetting_(body) {
+function handleDeleteSetting(body) {
   const sheetName = body.sheet === 'recruiters' ? SHEET_RECRUITERS : SHEET_CLIENTS;
-  const sh = getSheet_(sheetName);
+  const sh = getSheet(sheetName);
   const data = sh.getDataRange().getValues();
   for (let i = 1; i < data.length; i++) {
     if (data[i][0] === body.id) {
       sh.deleteRow(i + 1);
-      audit_('DELETE', sheetName, body.id, 'Deleted setting');
-      return json_({ ok: true });
+      audit('DELETE', sheetName, body.id, 'Deleted setting');
+      return json({ ok: true });
     }
   }
-  return json_({ ok: false, error: 'Not found' });
+  return json({ ok: false, error: 'Not found' });
 }
 
 // ---------------------------------------------------------------------------
 // CSV Export
 // ---------------------------------------------------------------------------
 
-function handleExport_(body) {
+function handleExport(body) {
   const which = body.which || 'roster';
   let headers, rows;
   if (which === 'roster') {
     headers = ROSTER_HEADERS;
-    rows = readTable_(SHEET_ROSTER, ROSTER_HEADERS);
+    rows = readTable(SHEET_ROSTER, ROSTER_HEADERS);
   } else if (which === 'exits') {
     headers = EXITS_HEADERS;
-    rows = readTable_(SHEET_EXITS, EXITS_HEADERS);
+    rows = readTable(SHEET_EXITS, EXITS_HEADERS);
   } else if (which === 'attrition') {
-    const res = computeAttrition_(readTable_(SHEET_EXITS, EXITS_HEADERS));
+    const res = computeAttrition(readTable(SHEET_EXITS, EXITS_HEADERS));
     headers = ['Month_Key', 'Month_Label', 'Opening_HC', 'New_Starts', 'Contract_Ended', 'Resignations', 'Dismissals', 'Other_Exits', 'Total_Exits', 'Closing_HC', 'Net_Change', 'Avg_Monthly_HC', 'Attrition_Pct', 'Resignation_Pct', 'Left_Within_90', 'Comments'];
     rows = res.months.map(function(m) {
       return { Month_Key: m.monthKey, Month_Label: m.monthLabel, Opening_HC: m.openingHC, New_Starts: m.newStarts, Contract_Ended: m.contractEnded, Resignations: m.resignations, Dismissals: m.dismissals, Other_Exits: m.otherExits, Total_Exits: m.totalExits, Closing_HC: m.closingHC, Net_Change: m.netChange, Avg_Monthly_HC: m.avgHC, Attrition_Pct: m.attritionPct, Resignation_Pct: m.resignationPct, Left_Within_90: m.leftWithin90, Comments: m.comments };
     });
   } else if (which === 'houselist') {
-    const hl = JSON.parse(handleGetHouseList_().getContent());
+    const hl = JSON.parse(handleGetHouseList().getContent());
     headers = ['Client', 'Active', 'Exp60', 'Exp30', 'Exp15', 'Exp1', 'Payroll', 'Total_Exits', 'Contract_Ended', 'Resignations', 'Dismissals', 'Other_Exits', 'Left90', 'Attrition_Pct'];
     rows = hl.clients.map(function(c) {
       return { Client: c.client, Active: c.active, Exp60: c.exp60, Exp30: c.exp30, Exp15: c.exp15, Exp1: c.exp1, Payroll: c.payroll, Total_Exits: c.exits, Contract_Ended: c.contractEnded, Resignations: c.resignations, Dismissals: c.dismissals, Other_Exits: c.otherExits, Left90: c.left90, Attrition_Pct: c.attritionPct };
@@ -842,7 +842,7 @@ function handleExport_(body) {
   const csv = [headers.join(',')].concat(rows.map(function(r) {
     return headers.map(function(h) { return esc(r[h]); }).join(',');
   })).join('\n');
-  return json_({ ok: true, filename: which + '.csv', csv: csv });
+  return json({ ok: true, filename: which + '.csv', csv: csv });
 }
 
 // ---------------------------------------------------------------------------
@@ -850,17 +850,17 @@ function handleExport_(body) {
 // ---------------------------------------------------------------------------
 
 function sendContractExpiryDigest() {
-  const recipients = getProp_('ALERT_RECIPIENTS', '');
+  const recipients = getProp('ALERT_RECIPIENTS', '');
   if (!recipients) {
     Logger.log('ALERT_RECIPIENTS not set — skipping digest.');
     return;
   }
-  const roster = readTable_(SHEET_ROSTER, ROSTER_HEADERS);
+  const roster = readTable(SHEET_ROSTER, ROSTER_HEADERS);
   const tiers = { '60': [], '30': [], '15': [], '1': [], 'Past Due': [] };
-  const today = todaySast_();
+  const today = todaySast();
   roster.forEach(function(r) {
     if (r.Status !== 'Active' || !r.End_Date) return;
-    const d = daysRemaining_(r.End_Date);
+    const d = daysRemaining(r.End_Date);
     if (d === null || d > 60) return;
     if (d <= 0) tiers['Past Due'].push({ r: r, d: d });
     else if (d === 1) tiers['1'].push({ r: r, d: d });
