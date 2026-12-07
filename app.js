@@ -443,6 +443,7 @@ function expiringRows() {
 }
 
 function renderExpiring() {
+  if (!state.meta) { $('#expiring-table').innerHTML = '<tbody><tr><td class="muted py-6 text-center">Loading…</td></tr></tbody>'; return; }
   const rows = expiringRows();
   const f = state.expiryFilter;
   const filtered = f === 'all' ? rows : rows.filter(r => {
@@ -554,7 +555,7 @@ function openExitModal(record) {
       Client_Site: record.Client_Site || record.Client || '',
       Position: record.Position, Supervisor: record.Supervisor,
       Start_Date: record.Start_Date,
-      End_Date: record.End_Date || state.meta.today,
+      End_Date: record.End_Date || (state.meta ? state.meta.today : ''),
       Pay_Type: record.Pay_Type, Hourly_Rate: record.Hourly_Rate,
       Monthly_Salary: record.Monthly_Salary,
       Exit_Category: record.Exit_Category || '',
@@ -569,7 +570,7 @@ function openExitModal(record) {
       if (el && map[k] !== undefined && map[k] !== null) el.value = map[k];
     });
   } else {
-    form.elements.End_Date.value = state.meta.today;
+    form.elements.End_Date.value = state.meta ? state.meta.today : '';
   }
   $('#exit-modal').classList.remove('hidden');
 }
@@ -811,13 +812,19 @@ async function boot() {
   $('#login-btn').onclick = async () => {
     const username = $('#login-username').value.trim() || 'admin';
     const pw = $('#login-password').value;
+    const btn = $('#login-btn');
     $('#login-error').classList.add('hidden');
+    btn.disabled = true;
+    btn.textContent = 'Signing in…';
     try {
       await login(username, pw);
+      btn.textContent = 'Loading data…';
       await initApp();
     } catch (e) {
       $('#login-error').textContent = e.message;
       $('#login-error').classList.remove('hidden');
+      btn.disabled = false;
+      btn.textContent = 'Sign In';
     }
   };
   ['#login-username', '#login-password'].forEach(sel =>
@@ -869,21 +876,32 @@ async function boot() {
 }
 
 async function initApp() {
-  const [meta] = await Promise.all([
-    api('getMeta'),
-    refreshRoster(),
-    refreshExits(),
-    refreshSettings(),
-  ]);
-  state.meta = meta;
-  state.meta.accountManagers = Array.from(new Set(state.roster.map(r => r.Account_Manager).filter(Boolean)));
-  fillClientSelects();
-  const [attr, hl] = await Promise.all([api('getAttrition'), api('getHouseList')]);
-  state.attrition = attr;
-  state.houseList = hl;
+  // Show the app shell immediately — Apps Script calls can take 10-60s on cold
+  // start, so don't leave the user staring at the login screen.
   $('#login-screen').classList.add('hidden');
   $('#app').classList.remove('hidden');
-  switchView('attrition');
+  switchView(state.view === 'attrition' ? 'attrition' : state.view);
+  toast('Loading data…');
+  try {
+    const [meta] = await Promise.all([
+      api('getMeta'),
+      refreshRoster(),
+      refreshExits(),
+      refreshSettings(),
+    ]);
+    state.meta = meta;
+    state.meta.accountManagers = Array.from(new Set(state.roster.map(r => r.Account_Manager).filter(Boolean)));
+    fillClientSelects();
+    const [attr, hl] = await Promise.all([api('getAttrition'), api('getHouseList')]);
+    state.attrition = attr;
+    state.houseList = hl;
+    switchView(state.view); // re-render now that data is loaded
+    toast('Ready.');
+  } catch (e) {
+    toast(e.message, true);
+    // If auth failed, send back to login.
+    if (/expired|Unauthorized/i.test(e.message)) logout();
+  }
 }
 
 document.addEventListener('DOMContentLoaded', boot);

@@ -585,6 +585,18 @@ function readAttritionInputs() {
     }
   }
   months.sort(function(a, b) { return a.monthKey < b.monthKey ? -1 : 1; });
+  // Auto-seed the 12 monthly rows if the tab was never initialized.
+  if (months.length === 0) {
+    const sh = ensureHeaders(SHEET_ATTRITION, ATTRITION_HEADERS);
+    if (opening === 0 && sh.getLastRow() <= 1) {
+      sh.appendRow(['Opening_Headcount_Jan_1_2027', '2027-01-01', 0, 'Opening headcount on 1 Jan 2027']);
+    }
+    for (let m = 1; m <= 12; m++) {
+      const key = YEAR + '-' + String(m).padStart(2, '0');
+      sh.appendRow([key, MONTH_LABELS[m - 1] + ' ' + YEAR, 0, '']);
+      months.push({ monthKey: key, monthLabel: MONTH_LABELS[m - 1] + ' ' + YEAR, newStarts: 0, comments: '' });
+    }
+  }
   return { opening: opening, months: months };
 }
 
