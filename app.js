@@ -24,15 +24,18 @@ const $ = (sel, root) => (root || document).querySelector(sel);
 const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
 
 // ---------------------------------------------------------------------------
-// API client — POST text/plain to avoid CORS preflight
+// API client — GET with ?payload= query param.
+// Apps Script /exec answers POSTs with a 302 redirect; browsers convert the
+// follow-up to GET and drop the body, so the JSON payload travels in the URL.
 // ---------------------------------------------------------------------------
+function apiUrl(body) {
+  return API_URL + (API_URL.indexOf('?') === -1 ? '?' : '&') +
+    'payload=' + encodeURIComponent(JSON.stringify(body));
+}
+
 async function api(action, payload) {
-  const body = JSON.stringify(Object.assign({ action, token: state.token }, payload || {}));
-  const res = await fetch(API_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: body,
-  });
+  const body = Object.assign({ action, token: state.token }, payload || {});
+  const res = await fetch(apiUrl(body));
   const data = await res.json();
   if (data.code === 401) {
     logout();
@@ -43,12 +46,7 @@ async function api(action, payload) {
 }
 
 async function login(password) {
-  const body = JSON.stringify({ action: 'login', username: 'admin', password });
-  const res = await fetch(API_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body,
-  });
+  const res = await fetch(apiUrl({ action: 'login', username: 'admin', password }));
   const data = await res.json();
   if (!data.ok) throw new Error(data.error || 'Login failed');
   state.token = data.token;

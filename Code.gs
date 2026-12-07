@@ -221,6 +221,33 @@ function doPost(e) {
     } else if (e && e.parameter && e.parameter.payload) {
       body = JSON.parse(e.parameter.payload);
     }
+    return routeAction_(body);
+  } catch (err) {
+    return json_({ ok: false, error: String(err && err.message ? err.message : err) });
+  }
+}
+
+// GET entry point: browsers convert POST->GET when following the /exec 302
+// redirect, dropping the body. The frontend therefore sends the JSON payload
+// as a ?payload= query parameter, which survives the redirect.
+function doGet(e) {
+  try {
+    let body = {};
+    if (e && e.parameter) {
+      if (e.parameter.payload) {
+        body = JSON.parse(e.parameter.payload);
+      } else {
+        body = e.parameter;
+      }
+    }
+    return routeAction_(body);
+  } catch (err) {
+    return json_({ ok: false, error: String(err && err.message ? err.message : err) });
+  }
+}
+
+function routeAction_(body) {
+  try {
     const action = body.action || '';
 
     // Login is the only unauthenticated route.
@@ -258,11 +285,6 @@ function doPost(e) {
   } catch (err) {
     return json_({ ok: false, error: String(err && err.message ? err.message : err) });
   }
-}
-
-function doGet() {
-  return ContentService.createTextOutput('MMS API — use POST.')
-    .setMimeType(ContentService.MimeType.TEXT);
 }
 
 // ---------------------------------------------------------------------------

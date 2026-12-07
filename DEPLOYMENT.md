@@ -72,5 +72,5 @@ In the Apps Script editor, run **`installDailyTrigger()`** once. This creates a 
 ## Notes
 
 - Dates are stored `YYYY-MM-DD`, displayed `DD MMM YYYY`, all calculations use `Africa/Johannesburg`.
-- CORS is avoided by POSTing `text/plain` bodies — no preflight requests.
+- CORS is avoided by sending the JSON payload as a `?payload=` URL query parameter on GET requests. This is required because Apps Script `/exec` answers with a 302 redirect and browsers drop POST bodies when following it. Both `doGet` and `doPost` in `Code.gs` route to the same dispatcher, so either transport works.
 - All write operations use `LockService.getScriptLock()` and batch `getValues()`/`setValues()` calls.
