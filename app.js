@@ -262,7 +262,7 @@ function rosterFiltered() {
   const status = $('#roster-filter-status').value;
   const am = $('#roster-filter-am').value;
   return state.roster.filter(r => {
-    if (q && ![r.Full_Name, r.ID_Passport, r.Email_Address, r.Tax_Number].join(' ').toLowerCase().includes(q)) return false;
+    if (q && ![r.Full_Name, r.ID_Passport, r.Email_Address, r.Tax_Number, r.Gender, r.Race].join(' ').toLowerCase().includes(q)) return false;
     if (client && r.Client !== client) return false;
     if (pay && r.Pay_Type !== pay) return false;
     if (status && r.Status !== status) return false;
@@ -276,6 +276,8 @@ function renderRoster() {
   const cols = [
     { key: 'Tax_Number', label: 'Tax No' },
     { key: 'Full_Name', label: 'Name' },
+    { key: 'Gender', label: 'Gender' },
+    { key: 'Race', label: 'Race' },
     { key: 'ID_Passport', label: 'ID / Passport', render: r => maskID(r.ID_Passport) },
     { key: 'Contact_No', label: 'Contact' },
     { key: 'Email_Address', label: 'Email' },
@@ -551,6 +553,7 @@ function openExitModal(record) {
       Source_Record_ID: record.Source_Record_ID || record.Record_ID || '',
       Exit_ID: record.Exit_ID || '',
       Full_Name: record.Full_Name, Tax_Number: record.Tax_Number,
+      Gender: record.Gender, Race: record.Race,
       ID_Passport: record.ID_Passport, Contact_No: record.Contact_No,
       Email_Address: record.Email_Address,
       Client_Site: record.Client_Site || record.Client || '',
