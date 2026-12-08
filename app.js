@@ -262,7 +262,7 @@ function rosterFiltered() {
   const status = $('#roster-filter-status').value;
   const am = $('#roster-filter-am').value;
   return state.roster.filter(r => {
-    if (q && ![r.Full_Name, r.ID_Passport, r.Email_Address, r.Employee_No].join(' ').toLowerCase().includes(q)) return false;
+    if (q && ![r.Full_Name, r.ID_Passport, r.Email_Address, r.Tax_Number].join(' ').toLowerCase().includes(q)) return false;
     if (client && r.Client !== client) return false;
     if (pay && r.Pay_Type !== pay) return false;
     if (status && r.Status !== status) return false;
@@ -274,7 +274,7 @@ function rosterFiltered() {
 function renderRoster() {
   const rows = rosterFiltered();
   const cols = [
-    { key: 'Employee_No', label: 'Emp No' },
+    { key: 'Tax_Number', label: 'Tax No' },
     { key: 'Full_Name', label: 'Name' },
     { key: 'ID_Passport', label: 'ID / Passport', render: r => maskID(r.ID_Passport) },
     { key: 'Contact_No', label: 'Contact' },
@@ -282,6 +282,7 @@ function renderRoster() {
     { key: 'Client', label: 'Client' },
     { key: 'Position', label: 'Position' },
     { key: 'Account_Manager', label: 'Acct Mgr' },
+    { key: 'Ops_Manager', label: 'Ops Mgr' },
     { key: 'Start_Date', label: 'Start', render: r => fmtDate(r.Start_Date) },
     { key: 'End_Date', label: 'End', render: r => fmtDate(r.End_Date) },
     { key: 'Pay_Type', label: 'Pay' },
@@ -498,7 +499,7 @@ function exitsFiltered() {
   const reg = $('#exits-filter-regretted').value;
   const w90 = $('#exits-filter-90').value;
   return state.exits.filter(r => {
-    if (q && ![r.Full_Name, r.Employee_No, r.Main_Exit_Reason, r.Notes].join(' ').toLowerCase().includes(q)) return false;
+    if (q && ![r.Full_Name, r.Tax_Number, r.Main_Exit_Reason, r.Notes].join(' ').toLowerCase().includes(q)) return false;
     if (client && r.Client_Site !== client) return false;
     if (cat && r.Exit_Category !== cat) return false;
     if (rec && r.Recruiter !== rec) return false;
@@ -549,11 +550,12 @@ function openExitModal(record) {
     const map = {
       Source_Record_ID: record.Source_Record_ID || record.Record_ID || '',
       Exit_ID: record.Exit_ID || '',
-      Full_Name: record.Full_Name, Employee_No: record.Employee_No,
+      Full_Name: record.Full_Name, Tax_Number: record.Tax_Number,
       ID_Passport: record.ID_Passport, Contact_No: record.Contact_No,
       Email_Address: record.Email_Address,
       Client_Site: record.Client_Site || record.Client || '',
       Position: record.Position, Supervisor: record.Supervisor,
+      Ops_Manager: record.Ops_Manager,
       Start_Date: record.Start_Date,
       End_Date: record.End_Date || (state.meta ? state.meta.today : ''),
       Pay_Type: record.Pay_Type, Hourly_Rate: record.Hourly_Rate,
@@ -648,7 +650,7 @@ function openClientDrill(clientName) {
   $('#client-modal-title').textContent = 'Active Staff — ' + clientName;
   const staff = state.roster.filter(r => r.Client === clientName && r.Status === 'Active');
   const cols = [
-    { key: 'Employee_No', label: 'Emp No' },
+    { key: 'Tax_Number', label: 'Tax No' },
     { key: 'Full_Name', label: 'Name' },
     { key: 'Position', label: 'Position' },
     { key: 'Account_Manager', label: 'Acct Mgr' },
